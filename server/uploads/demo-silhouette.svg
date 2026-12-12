@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="960" viewBox="0 0 800 960" role="img" aria-labelledby="title description">
+  <title id="title">Synthetic demo illustration</title>
+  <desc id="description">A generic illustrated silhouette labeled as demo data, not a real person.</desc>
+  <rect width="800" height="960" fill="#e7efe8"/>
+  <circle cx="400" cy="350" r="143" fill="#c6d9ca"/>
+  <circle cx="400" cy="320" r="78" fill="#78917e"/>
+  <path d="M238 665c0-104 72-180 162-180s162 76 162 180v35H238z" fill="#78917e"/>
+  <rect x="95" y="755" width="610" height="108" rx="18" fill="#fff" opacity=".92"/>
+  <text x="400" y="800" text-anchor="middle" fill="#355b42" font-family="Arial, sans-serif" font-size="25" font-weight="700">SYNTHETIC DEMO ONLY</text>
+  <text x="400" y="835" text-anchor="middle" fill="#64756a" font-family="Arial, sans-serif" font-size="19">NOT A REAL PERSON</text>
+</svg>

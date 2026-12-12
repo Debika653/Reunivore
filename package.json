@@ -1,0 +1,20 @@
+{
+  "name": "reunivore",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev --prefix server\" \"npm run dev --prefix client\"",
+    "build": "npm run build --prefix client",
+    "start": "npm run start --prefix server",
+    "seed:admin": "npm run seed:admin --prefix server",
+    "seed:demo": "npm run seed:demo --prefix server --",
+    "import:police-stations": "npm run import:police-stations --prefix server --"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
