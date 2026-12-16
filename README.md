@@ -123,7 +123,8 @@ The API defaults to `http://localhost:4000`; Vite defaults to `http://localhost:
 │   │   ├── 001_police_stations_catalog.sql
 │   │   ├── 002_policeconnect_external_cache.sql
 │   │   ├── 003_case_ids.sql
-│   │   └── 004_case_progress_tracking.sql
+│   │   ├── 004_case_progress_tracking.sql
+│   │   └── 005_soft_delete_reports.sql
 │   ├── src/
 │   │   ├── auth.js
 │   │   ├── db.js
@@ -170,7 +171,7 @@ The directory tree reflects the application source. Local environment files, ins
 ### Database and migrations
 
 - Fresh database: run `server/schema.sql`.
-- Existing database: review `server/migrations/001_police_stations_catalog.sql`, `002_policeconnect_external_cache.sql`, `003_case_ids.sql`, and `004_case_progress_tracking.sql` and apply only those not already applied, in numeric order.
+- Existing database: review `server/migrations/001_police_stations_catalog.sql`, `002_policeconnect_external_cache.sql`, `003_case_ids.sql`, `004_case_progress_tracking.sql`, and `005_soft_delete_reports.sql` and apply only those not already applied, in numeric order.
 - Never rerun an `ALTER TABLE` migration or recreate an existing database as part of an upgrade.
 - The station pilot CSV is based on public police-station contact information; review source and accuracy before operational use. The template is `database/datasets/police_stations_template.csv`.
 
@@ -260,7 +261,7 @@ Possible future work includes broader verified station coverage, formal partners
    npm run seed:admin -- "Registry Moderator" moderator@example.org 5551234567 "your-strong-password"
    ```
 
-6. If upgrading a database created with the original five-table schema, apply `server/migrations/001_police_stations_catalog.sql` once. If upgrading the PoliceConnect catalog schema, apply `server/migrations/002_policeconnect_external_cache.sql` once. Apply `server/migrations/004_case_progress_tracking.sql` to add the manual progress-history table. This migration does not update existing cases. Never rerun an `ALTER TABLE` migration or recreate an existing database.
+6. If upgrading a database created with the original five-table schema, apply `server/migrations/001_police_stations_catalog.sql` once. If upgrading the PoliceConnect catalog schema, apply `server/migrations/002_policeconnect_external_cache.sql` once. Apply `server/migrations/004_case_progress_tracking.sql` to add the manual progress-history table. Apply `server/migrations/005_soft_delete_reports.sql` once to add soft-deletion audit fields. These migrations do not remove existing records. Never rerun an `ALTER TABLE` migration or recreate an existing database.
 7. Download `database/datasets/police_stations_template.csv`, add contact records only from official sources, and import the CSV as described below. Imported records are unverified until an administrator reviews them.
 
 For local UI testing only, you can insert clearly labeled synthetic cases and a temporary demo moderator account:

@@ -189,7 +189,7 @@ function normalizeCase(row, includePrivate = false) {
 }
 
 function publicCaseConditions(query) {
-  const conditions = ['c.status = ?'];
+  const conditions = ['c.status = ?', 'c.deleted_at IS NULL'];
   const params = ['approved'];
   if (query.case_id) {
     conditions.push('c.case_id = ?');
@@ -292,6 +292,7 @@ app.get('/api/cases/duplicates', requireAuth, async (req, res, next) => {
         status, created_at, updated_at
        FROM cases
        WHERE status = 'approved'
+         AND deleted_at IS NULL
          AND age BETWEEN ? AND ?
          AND (person_name LIKE ? OR SOUNDEX(person_name) = SOUNDEX(?))
          AND last_seen_location LIKE ?
@@ -367,7 +368,7 @@ app.get('/api/cases/:id', optionalAuth, async (req, res, next) => {
       ? ['case_id = ?', [req.params.id.toUpperCase()]]
       : (/^\d+$/.test(req.params.id) ? ['id = ?', [req.params.id]] : null);
     if (!lookup) return res.status(404).json({ error: 'This case could not be found.' });
-    const [rows] = await pool.execute(`SELECT * FROM cases WHERE ${lookup[0]} LIMIT 1`, lookup[1]);
+    const [rows] = await pool.execute(`SELECT * FROM cases WHERE ${lookup[0]} AND deleted_at IS NULL LIMIT 1`, lookup[1]);
     const item = rows[0];
     if (!item || (item.status !== 'approved' && (!req.headers.authorization || req.user?.id !== item.user_id))) {
       return res.status(404).json({ error: 'This case could not be found.' });
@@ -384,7 +385,7 @@ app.get('/api/cases/:id/timeline', optionalAuth, async (req, res, next) => {
       ? ['case_id = ?', [req.params.id.toUpperCase()]]
       : (/^\d+$/.test(req.params.id) ? ['id = ?', [req.params.id]] : null);
     if (!lookup) return res.status(404).json({ error: 'This case could not be found.' });
-    const [cases] = await pool.execute(`SELECT id, case_id, status, user_id FROM cases WHERE ${lookup[0]} LIMIT 1`, lookup[1]);
+    const [cases] = await pool.execute(`SELECT id, case_id, status, user_id FROM cases WHERE ${lookup[0]} AND deleted_at IS NULL LIMIT 1`, lookup[1]);
     const item = cases[0];
     const isOwner = item && req.user?.id === item.user_id;
     if (!item || (item.status !== 'approved' && !isOwner)) {
@@ -433,7 +434,7 @@ app.post('/api/cases/:id/sightings', requireAuth, async (req, res, next) => {
   try {
     connection = await pool.getConnection();
     await connection.beginTransaction();
-    const [cases] = await connection.execute('SELECT id, status FROM cases WHERE id = ? FOR UPDATE', [req.params.id]);
+    const [cases] = await connection.execute('SELECT id, status FROM cases WHERE id = ? AND deleted_at IS NULL FOR UPDATE', [req.params.id]);
     if (!cases.length || cases[0].status !== 'approved') {
       await connection.rollback();
       return res.status(404).json({ error: 'This case could not be found.' });
@@ -465,13 +466,13 @@ app.get('/api/me', requireAuth, async (req, res, next) => {
 app.get('/api/me/dashboard', requireAuth, async (req, res, next) => {
   try {
     const [cases] = await pool.execute(
-      'SELECT * FROM cases WHERE user_id = ? ORDER BY created_at DESC LIMIT 100',
+      'SELECT * FROM cases WHERE user_id = ? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 100',
       [req.user.id]
     );
     const [sightings] = await pool.execute(
       `SELECT s.id, s.case_id, s.location, s.sighted_at, s.details, s.status, s.created_at,
         c.person_name FROM sightings s JOIN cases c ON c.id = s.case_id
-       WHERE s.user_id = ? ORDER BY s.created_at DESC LIMIT 100`,
+       WHERE s.user_id = ? AND c.deleted_at IS NULL ORDER BY s.created_at DESC LIMIT 100`,
       [req.user.id]
     );
     return res.json({
@@ -490,7 +491,7 @@ app.get('/api/me/cases/:id/progress', requireAuth, async (req, res, next) => {
   try {
     const [cases] = await pool.execute(
       `SELECT id, case_id, person_name, status AS moderation_status, created_at
-       FROM cases WHERE id = ? AND user_id = ? LIMIT 1`,
+       FROM cases WHERE id = ? AND user_id = ? AND deleted_at IS NULL LIMIT 1`,
       [req.params.id, req.user.id]
     );
     if (!cases.length) return res.status(404).json({ error: 'This case could not be found.' });
@@ -940,7 +941,7 @@ app.get('/api/admin/stats', requireAuth, requireAdmin, async (_req, res, next) =
         SUM(status = 'pending') AS pending,
         SUM(status = 'approved') AS approved,
         SUM(status = 'rejected') AS rejected
-       FROM cases`
+       FROM cases WHERE deleted_at IS NULL`
     );
     const [pendingSightings] = await pool.execute(
       `SELECT COUNT(*) AS pending FROM sightings WHERE status = 'pending'`
@@ -959,7 +960,7 @@ app.get('/api/admin/stats', requireAuth, requireAdmin, async (_req, res, next) =
 
 app.get('/api/admin/cases', requireAuth, requireAdmin, async (req, res, next) => {
   const status = String(req.query.status || '').trim();
-  const conditions = [];
+  const conditions = ['c.deleted_at IS NULL'];
   const params = [];
   if (['pending', 'approved', 'rejected'].includes(status)) {
     conditions.push('c.status = ?');
@@ -986,7 +987,7 @@ app.get('/api/admin/cases/:id/progress', requireAuth, requireAdmin, async (req, 
   try {
     const [cases] = await pool.execute(
       `SELECT id, case_id, person_name, status AS moderation_status, created_at
-       FROM cases WHERE id = ? LIMIT 1`,
+       FROM cases WHERE id = ? AND deleted_at IS NULL LIMIT 1`,
       [req.params.id]
     );
     if (!cases.length) return res.status(404).json({ error: 'This case could not be found.' });
@@ -1036,7 +1037,7 @@ app.post('/api/admin/cases/:id/progress', requireAuth, requireAdmin, async (req,
     await connection.beginTransaction();
     transactionOpen = true;
     const [cases] = await connection.execute(
-      'SELECT id FROM cases WHERE id = ? FOR UPDATE',
+      'SELECT id FROM cases WHERE id = ? AND deleted_at IS NULL FOR UPDATE',
       [req.params.id]
     );
     if (!cases.length) {
@@ -1095,16 +1096,69 @@ app.get('/api/admin/queue', requireAuth, requireAdmin, async (_req, res, next) =
   try {
     const [cases] = await pool.execute(
       `SELECT c.*, u.email AS reporter_email FROM cases c JOIN users u ON u.id = c.user_id
-       WHERE c.status = 'pending' ORDER BY c.created_at ASC LIMIT 100`
+       WHERE c.status = 'pending' AND c.deleted_at IS NULL ORDER BY c.created_at ASC LIMIT 100`
     );
     const [sightings] = await pool.execute(
       `SELECT s.*, c.person_name, u.name AS reporter_name, u.email AS reporter_email
        FROM sightings s JOIN cases c ON c.id = s.case_id JOIN users u ON u.id = s.user_id
-       WHERE s.status = 'pending' ORDER BY s.created_at ASC LIMIT 100`
+       WHERE s.status = 'pending' AND c.deleted_at IS NULL ORDER BY s.created_at ASC LIMIT 100`
     );
     return res.json({ cases: cases.map((item) => normalizeCase(item, true)), sightings });
   } catch (error) {
     return next(error);
+  }
+});
+
+app.delete('/api/admin/cases/:id', requireAuth, requireAdmin, async (req, res, next) => {
+  if (!validDatabaseId(req.params.id)) {
+    return res.status(400).json({ error: 'Invalid report ID.' });
+  }
+
+  let connection;
+  let transactionOpen = false;
+  try {
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+    transactionOpen = true;
+    const [rows] = await connection.execute(
+      `SELECT id, case_id, person_name
+       FROM cases
+       WHERE id = ? AND deleted_at IS NULL
+       LIMIT 1 FOR UPDATE`,
+      [req.params.id]
+    );
+    if (!rows.length) {
+      await connection.rollback();
+      transactionOpen = false;
+      return res.status(404).json({ error: 'This report could not be found or has already been deleted.' });
+    }
+
+    const [result] = await connection.execute(
+      `UPDATE cases
+       SET deleted_at = CURRENT_TIMESTAMP, deleted_by_admin_id = ?
+       WHERE id = ? AND deleted_at IS NULL`,
+      [req.user.id, req.params.id]
+    );
+    if (!result.affectedRows) {
+      await connection.rollback();
+      transactionOpen = false;
+      return res.status(404).json({ error: 'This report could not be deleted.' });
+    }
+
+    await connection.commit();
+    transactionOpen = false;
+    return res.json({
+      success: true,
+      message: 'Report deleted successfully.',
+      id: rows[0].id,
+      case_id: rows[0].case_id,
+      person_name: rows[0].person_name
+    });
+  } catch (error) {
+    if (connection && transactionOpen) await connection.rollback();
+    return next(error);
+  } finally {
+    connection?.release();
   }
 });
 
@@ -1120,7 +1174,7 @@ app.patch('/api/admin/cases/:id', requireAuth, requireAdmin, async (req, res, ne
     await connection.beginTransaction();
     const [result] = await connection.execute(
       `UPDATE cases SET status = ?, moderation_note = ?
-       WHERE id = ? AND status = 'pending'`,
+       WHERE id = ? AND status = 'pending' AND deleted_at IS NULL`,
       [status, moderation_note?.trim() || null, req.params.id]
     );
     if (!result.affectedRows) {

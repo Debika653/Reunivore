@@ -29,13 +29,17 @@ CREATE TABLE IF NOT EXISTS cases (
   identity_hint VARCHAR(100) NULL,
   status ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
   moderation_note VARCHAR(500) NULL,
+  deleted_at TIMESTAMP NULL DEFAULT NULL,
+  deleted_by_admin_id BIGINT UNSIGNED NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT fk_cases_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_cases_deleted_by_admin FOREIGN KEY (deleted_by_admin_id) REFERENCES users(id) ON DELETE RESTRICT,
   UNIQUE INDEX uq_cases_case_id (case_id),
   INDEX idx_cases_public (status, person_name, age, gender),
   INDEX idx_cases_location (last_seen_location),
-  INDEX idx_cases_owner (user_id, created_at)
+  INDEX idx_cases_owner (user_id, created_at),
+  INDEX idx_cases_deleted (deleted_at)
 );
 
 CREATE TABLE IF NOT EXISTS sightings (

@@ -29,7 +29,12 @@ async function request(path, { token, ...options } = {}) {
   const headers = new Headers(options.headers || {});
   if (token) headers.set('Authorization', `Bearer ${token}`);
   if (options.body && !(options.body instanceof FormData)) headers.set('Content-Type', 'application/json');
-  const response = await fetch(`${API}/api${path}`, { ...options, headers });
+  let response;
+  try {
+    response = await fetch(`${API}/api${path}`, { ...options, headers });
+  } catch {
+    throw new Error('Cannot reach the Reunivore server. Make sure the app services are running and try again.');
+  }
   const data = await response.json().catch(() => null);
   if (!response.ok) {
     const error = new Error(data?.error || 'Something went wrong. Please try again.');

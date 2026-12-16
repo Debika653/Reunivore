@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Clock3, FileSearch, MapPin, UserRound, X } from 'lucide-react';
+import { Check, Clock3, FileSearch, MapPin, Trash2, UserRound, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import '../styles/AdminDashboard.css';
 
@@ -217,6 +217,8 @@ export default function AdminDashboard({ token, reportMode = false }) {
   const [working, setWorking] = useState('');
   const [notes, setNotes] = useState({});
   const [progressCaseId, setProgressCaseId] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [successNotice, setSuccessNotice] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -264,6 +266,26 @@ export default function AdminDashboard({ token, reportMode = false }) {
     }
   };
 
+  const deleteReport = async () => {
+    if (!deleteTarget) return;
+    setWorking(`delete-${deleteTarget.id}`);
+    setError('');
+    setSuccessNotice('');
+    try {
+      const result = await adminRequest(`/admin/cases/${deleteTarget.id}`, token, { method: 'DELETE' });
+      if (!result?.success) throw new Error('Unable to confirm that the report was deleted.');
+      setReports((current) => current.filter((item) => String(item.id) !== String(deleteTarget.id)));
+      setDeleteTarget(null);
+      setSuccessNotice('Report deleted successfully.');
+      setRefresh((value) => value + 1);
+    } catch (err) {
+      setError(err.message);
+      setDeleteTarget(null);
+    } finally {
+      setWorking('');
+    }
+  };
+
   return (
     <div className="content-page admin-dashboard">
       <section className="admin-page-heading">
@@ -286,6 +308,7 @@ export default function AdminDashboard({ token, reportMode = false }) {
       )}
 
       {error && <div className="notice notice-warning">{error}</div>}
+      {successNotice && <div className="notice notice-info">{successNotice}</div>}
 
       {reportMode ? (
         <>
@@ -332,6 +355,14 @@ export default function AdminDashboard({ token, reportMode = false }) {
                     >
                       {String(progressCaseId) === String(item.id) ? 'Hide Progress' : 'Manage Progress'}
                     </button>
+                    <button
+                      type="button"
+                      className="button button-danger button-small"
+                      disabled={Boolean(working)}
+                      onClick={() => setDeleteTarget(item)}
+                    >
+                      <Trash2 size={15} /> Delete Report
+                    </button>
                     {item.status === 'pending' && (
                       <>
                         <button type="button" className="button button-outline button-small" disabled={Boolean(working)} onClick={() => moderate(item.id, 'rejected')}>Reject</button>
@@ -353,6 +384,27 @@ export default function AdminDashboard({ token, reportMode = false }) {
           <div><MapPin size={18} /><span><b>{stats.pending}</b><small>Reports awaiting review</small></span></div>
           <div><Check size={18} /><span><b>{stats?.approved || 0}</b><small>Published reports</small></span></div>
         </section>
+      )}
+      {deleteTarget && (
+        <div className="admin-modal-backdrop" role="presentation" onMouseDown={(event) => {
+          if (event.target === event.currentTarget && !working) setDeleteTarget(null);
+        }}>
+          <section className="admin-delete-modal" role="dialog" aria-modal="true" aria-labelledby="delete-report-title">
+            <div className="admin-delete-modal-icon"><Trash2 size={22} /></div>
+            <h2 id="delete-report-title">Delete Report</h2>
+            <p className="admin-delete-modal-case">
+              <b>{deleteTarget.person_name}</b>
+              <span>{deleteTarget.case_id || `Case ${deleteTarget.id}`}</span>
+            </p>
+            <p>Are you sure you want to delete this report? This report will be removed from public visibility.</p>
+            <div className="admin-delete-modal-actions">
+              <button type="button" className="button button-outline" disabled={Boolean(working)} onClick={() => setDeleteTarget(null)}>Cancel</button>
+              <button type="button" className="button button-danger" disabled={Boolean(working)} onClick={deleteReport}>
+                <Trash2 size={15} /> {working ? 'Deleting...' : 'Confirm Delete'}
+              </button>
+            </div>
+          </section>
+        </div>
       )}
     </div>
   );
